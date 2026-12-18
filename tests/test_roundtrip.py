@@ -100,3 +100,16 @@ def test_np1_wide_residuals(chunk):
     b = np1.encode(x)
     assert np.array_equal(np1.decode(b), x)
     assert np.array_equal(reference.decode(b), x)
+
+
+@pytest.mark.parametrize("layout", [None, "np1"])
+def test_common_step_is_removed(chunk, layout):
+    """Values stored at a coarser step than one (here 4, with a different offset per channel and one constant
+    channel) must cost about as much as the unscaled values."""
+    x = chunk[:3000].astype(np.int32)
+    y = x * 4 + (np.arange(x.shape[1]) % 4)
+    y[:, 5] = 77
+    y = y.astype(np.int16)
+    b = muxpred.encode(y, layout)
+    assert np.array_equal(muxpred.decode(b), y)
+    assert len(b) < 1.05 * len(muxpred.encode(chunk[:3000], layout))
