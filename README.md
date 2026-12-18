@@ -67,7 +67,7 @@ buf = muxpred.encode(chunk)                  # per-channel model, any number of 
 
 ## Limitations
 
-- **The multichannel model is specific to Neuropixels 1.0.** It assumes 384 channels in the probe's channel order and its ADC multiplexing (channel c in slot (c mod 24) // 2). Other probes get the per-channel model only. Generalizing the multichannel stage (to Neuropixels 2.0, to Intan headstages, or to neighbors learned from the data) is future work.
+- **The multichannel model is specific to Neuropixels 1.0.** It assumes 384 channels in the probe's channel order and its ADC multiplexing (channel c in slot (c mod 24) // 2), and data of other shapes get the per-channel model only. In the benchmark of [ephys-lossless-compression](https://github.com/rly/ephys-lossless-compression) it also raised the ratio of a Neuropixels Ultra recording, whose converters are multiplexed in the same way (3.89 compared with 3.77 per channel), and of a Neuropixels 2.0 recording, whose converters are multiplexed differently (3.68 compared with 3.49). Generalizing the multichannel stage (to Neuropixels 2.0, to Intan headstages, or to neighbors learned from the data) is future work.
 - **Encoding is slow.** The least-squares fits run in Python with numpy for each chunk.
 - **Decoding is slower than Blosc2 or pcodec.** The adaptive range decoder is the bottleneck.
 - **Untested on Windows and on native x86-64 hardware.** On arm64, the range decoder's symbol search uses NEON intrinsics, and elsewhere it uses a scalar search that gives the same results. On Apple silicon the scalar search decodes about 8% more slowly on one thread and as fast on four.

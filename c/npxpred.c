@@ -1,4 +1,6 @@
-/* Lossless predictor for Neuropixels 1.0 chunks of shape (T, C), int16, time-major.
+/* Lossless predictor for chunks of shape (T, C), int16, time-major, one sample and one channel at a time. The
+   per-channel model uses stage 1 alone (npx_residuals, and npx_decode with all gains 0) for any C, and
+   muxpred.reference decodes the Neuropixels 1.0 model with npx_decode2, below, to check the fast kernels in npxfast.c.
 
    Stage 1: per-channel linear prediction of order P with integer coefficients in Q`q`:
             r[t,c] = x[t,c] - ((sum_k coef[c,k] * x[t-1-k,c] + 2^(q-1)) >> q), with x before the chunk taken as 0.
