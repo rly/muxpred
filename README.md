@@ -19,6 +19,7 @@ Results on more recordings are in [ephys-lossless-compression](https://github.co
 
 Each chunk (for example one second of all channels) is compressed on its own.
 
+0. **Common step.** If every value of a channel equals r + g·q for some step g > 1 (for example data stored in units smaller than the converter's step), the channel is divided by g before prediction, and g and r are stored in the chunk header.
 1. **Per-channel prediction.** Each channel is predicted from its previous 16 samples with integer coefficients (12 fractional bits) fitted to the chunk by least squares.
 2. **Multichannel prediction (Neuropixels 1.0 model only).** The residual of step 1 is predicted again from residuals that a decoder already has: the mean residual of the previous ADC slot at the same sample, the residuals of channels within two probe rows at the same sample (only those decoded earlier, slot by slot) and at the previous three samples, and the channel's own residuals at the previous three samples. The weights (8 fractional bits) are fitted to the chunk by least squares, separately for every channel.
 3. **Entropy coding.** Each channel's final residuals are zigzag-mapped and coded with an adaptive range coder. Its counts start from a discretized Gaussian whose width is stored in one byte per channel, so the coder is efficient from the first sample. For channels whose residuals are wide (a robust standard deviation of 8 or more), the lowest k bits of each residual, which are close to uniformly distributed, are stored raw, and only the remaining high part is range coded, with k chosen so that the high part has a width between 4 and 8. Values beyond the 191 most common are coded with an escape symbol followed by the value in 32 bits.
@@ -58,11 +59,13 @@ buf = muxpred.encode(chunk)                  # per-channel model, any number of 
 - **Encoding is slow.** The least-squares fits run in Python with numpy for each chunk.
 - **Decoding is slower than Blosc2 or pcodec.** The adaptive range decoder is the bottleneck.
 - **arm64 only.** The range decoder uses NEON intrinsics.
+- **Grids that are not a common step are not detected.** Data whose values lie on a scaled grid that does not divide all values exactly (such as Allen Institute LF-band files) compress better with pcodec.
+- **Some downsampled LFP recordings.** On a 1.25 kHz Buzsaki lab LFP recording, the per-channel model reached a ratio of 1.46 and WavPack 2.04. The cause has not been found.
 - **Experimental format.** The stream format may change and has no version field beyond its 3-byte tag.
 
 ## Tests
 
-`tests/test_roundtrip.py` checks exact round trips on synthetic Neuropixels-like data and on full-scale int16 data (including residuals beyond the int16 range, which exercise the escape codes), decoding with several threads, that the fast and reference implementations decode each other's streams, that the multichannel model compresses data with a shared slot-sampled signal better than the per-channel model, and that wide residuals are coded at close to their entropy. Each check was confirmed to fail when the code it covers was broken: stage-2 weights set to zero, a changed fixed-point scale in the fast path only, the escape code's high 16 bits dropped, no raw low bits, and the low bits unpacked in the wrong order.
+`tests/test_roundtrip.py` checks exact round trips on synthetic Neuropixels-like data and on full-scale int16 data (including residuals beyond the int16 range, which exercise the escape codes), decoding with several threads, that the fast and reference implementations decode each other's streams, that the multichannel model compresses data with a shared slot-sampled signal better than the per-channel model, and that wide residuals are coded at close to their entropy, and that a common step is removed. Each check was confirmed to fail when the code it covers was broken: stage-2 weights set to zero, a changed fixed-point scale in the fast path only, the escape code's high 16 bits dropped, no raw low bits, the low bits unpacked in the wrong order, and the common step left in place.
 
 ## License
 
