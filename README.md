@@ -17,7 +17,7 @@ The ratio is the total size of the chunks divided by their total compressed size
 
 ¹ The pcodec times include the transposes to and from channel-major order.
 
-Results on more recordings are in [ephys-lossless-compression](https://github.com/rly/ephys-lossless-compression).
+Results on more recordings are on the [benchmark page](https://rly.github.io/ephys-lossless-compression/), and the benchmark harness is in [ephys-lossless-compression](https://github.com/rly/ephys-lossless-compression).
 
 This is preliminary work from December 2026. It has been tested on macOS on Apple silicon and on Linux with gcc on arm64 and on x86-64 (the latter emulated, so its speed has not been measured), and a stream encoded on any of these decodes to the same values on the others. The format may change, and no decoder other than this one has been written from the format's description.
 
