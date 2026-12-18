@@ -2,7 +2,7 @@
 
 Lossless compression of multichannel extracellular recordings (int16, time × channels) by linear prediction and adaptive range coding, with a model of how a Neuropixels 1.0 probe samples its channels.
 
-A Neuropixels 1.0 probe converts its 384 channels with 32 ADCs, each of which samples 12 channels one after another within every 33 µs sample period. Noise that is common to many channels (reference noise, amplifier noise) is therefore sampled at 12 slightly different times by the channels of different slots, and neighboring sites share part of their noise. muxpred's Neuropixels 1.0 model predicts each sample from its own channel's past and from samples of neighboring channels and of the previous ADC slot that a decoder has already reconstructed. On IBL recordings this removes about 5.6% more bytes than the best per-channel predictor.
+A Neuropixels 1.0 probe converts its 384 channels with 32 ADCs. In every 33 µs sample period, each ADC samples 12 AP-band channels one after another and then one LF-band channel, so the period has 13 slots, about 2.6 µs apart (SpikeGLX and probeinterface document the same order). Noise that is common to many channels (reference noise, amplifier noise) is therefore sampled at 12 slightly different times by the AP-band channels of different slots, and neighboring sites share part of their noise. muxpred's Neuropixels 1.0 model predicts each sample from its own channel's past and from samples of neighboring channels and of the previous ADC slot that a decoder has already reconstructed. On IBL recordings this removes about 5.6% more bytes than the best per-channel predictor.
 
 On 120 one-second chunks of Neuropixels 1.0 AP-band data (two IBL sessions, four probes, DANDI 000409), on one thread of an Apple M1 Pro:
 
@@ -15,6 +15,8 @@ On 120 one-second chunks of Neuropixels 1.0 AP-band data (two IBL sessions, four
 
 Results on more recordings are in [ephys-lossless-compression](https://github.com/rly/ephys-lossless-compression).
 
+This is preliminary work from December 2026. It has been tested only on macOS on Apple silicon, the format may change, and no decoder other than this one has been written from the format's description. The code and this README were written with Claude Opus 5.5 (Anthropic), an AI model, under the author's direction.
+
 ## How it works
 
 Each chunk (for example one second of all channels) is compressed on its own.
@@ -24,9 +26,9 @@ Each chunk (for example one second of all channels) is compressed on its own.
 2. **Multichannel prediction (Neuropixels 1.0 model only).** The residual of step 1 is predicted again from residuals that a decoder already has: the mean residual of the previous ADC slot at the same sample, the residuals of channels within two probe rows at the same sample (only those decoded earlier, slot by slot) and at the previous three samples, and the channel's own residuals at the previous three samples. The weights (8 fractional bits) are fitted to the chunk by least squares, separately for every channel.
 3. **Entropy coding.** Each channel's final residuals are zigzag-mapped and coded with an adaptive range coder. Its counts start from a discretized Gaussian whose width is stored in one byte per channel, so the coder is efficient from the first sample. For channels whose residuals are wide (a robust standard deviation of 8 or more), the lowest k bits of each residual, which are close to uniformly distributed, are stored raw, and only the remaining high part is range coded, with k chosen so that the high part has a width between 4 and 8. Values beyond the 191 most common are coded with an escape symbol followed by the value in 32 bits.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/muxpred-slots-dark.png"><img src="docs/muxpred-slots.png" alt="The first 48 sites of a Neuropixels 1.0 probe colored by the time slot in which each is converted, next to the 12 slots of one 33 µs sample period." width="800"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/muxpred-slots-dark.png"><img src="docs/muxpred-slots.png" alt="The first 48 sites of a Neuropixels 1.0 probe colored by the time slot in which each is converted, next to the 13 slots of one 33 µs sample period (12 for AP-band channels and one for an LF-band channel)." width="800"></picture>
 
-The order in which the first 48 sites of a Neuropixels 1.0 probe are converted. Each of the 32 ADCs converts 12 channels one after another in every sample period, so the two channels of a probe row share a slot and the order restarts every 12 rows. Step 2 uses this order to predict from channels converted in the previous slot.
+The order in which the first 48 sites of a Neuropixels 1.0 probe are converted. Each of the 32 ADCs converts 12 AP-band channels one after another in every sample period, followed by one LF-band channel, so the two channels of a probe row share a slot and the order restarts every 12 rows. Step 2 uses this order to predict from channels converted in the previous slot.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/muxpred-stages-dark.png"><img src="docs/muxpred-stages.png" alt="Residuals of 8 neighboring channels over 5 ms and histograms of the residuals of all 384 channels over one second, after step 1 and after step 2, with the order-0 entropy of the samples and of each residual." width="800"></picture>
 
