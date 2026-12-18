@@ -15,7 +15,9 @@ On 120 one-second chunks of Neuropixels 1.0 AP-band data (two IBL sessions, four
 
 Results on more recordings are in [ephys-lossless-compression](https://github.com/rly/ephys-lossless-compression).
 
-This is preliminary work from December 2026. It has been tested only on macOS on Apple silicon, the format may change, and no decoder other than this one has been written from the format's description. The code and this README were written with Claude Opus 5.5 (Anthropic), an AI model, under the author's direction.
+This is preliminary work from December 2026. It has been tested only on macOS on Apple silicon, the format may change, and no decoder other than this one has been written from the format's description.
+
+muxpred and the code and text of this repository were written with Claude Opus 5.5 (Anthropic), an AI model, under the direction of Ryan Ly.
 
 ## How it works
 
