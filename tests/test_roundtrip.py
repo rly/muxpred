@@ -113,3 +113,17 @@ def test_common_step_is_removed(chunk, layout):
     b = muxpred.encode(y, layout)
     assert np.array_equal(muxpred.decode(b), y)
     assert len(b) < 1.05 * len(muxpred.encode(chunk[:3000], layout))
+
+
+def test_perchannel_predicts_steep_lowpass_signals():
+    """Noise low-passed by a steep filter, as LFP is before downsampling, has order-16 LPC coefficients up to about
+    10 in magnitude. With the coefficients clipped to the int16 range (magnitude 8 in Q12), the ratio is about 1.3."""
+    rng = np.random.default_rng(4)
+    n = np.arange(-50, 51)
+    h = 0.3 * np.sinc(0.3 * n) * np.hamming(101)
+    w = rng.normal(0, 1, (5100, 4))
+    y = np.stack([np.convolve(w[:, c], h, mode="valid") for c in range(4)], axis=1)
+    x = np.ascontiguousarray(np.round(y * 1300 / y.std()).astype(np.int16))
+    b = muxpred.encode(x)
+    assert np.array_equal(muxpred.decode(b), x)
+    assert x.nbytes / len(b) > 2.4

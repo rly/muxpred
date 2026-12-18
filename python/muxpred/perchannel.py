@@ -16,6 +16,9 @@ from .np1 import fit_lpc
 Q = common.Q
 MAGIC = b"MX\x02"
 HDR = "<IHBI"        # T, C, order, length of the side information
+# Coefficients of smooth, oversampled signals such as LFP reach magnitudes above 8 (2**15 in Q12). Prediction is in
+# int64, so coefficients up to 2**24 in Q12 (magnitude 4096) cannot overflow it for any order up to 255.
+COEF_LIMIT = (1 << 24) - 1
 
 
 def encode(x, order=16):
@@ -23,7 +26,7 @@ def encode(x, order=16):
     if x.dtype != np.int16 or x.ndim != 2:
         raise ValueError(f"expected 2D int16 data, got {x.dtype} {x.shape}")
     T, C = x.shape
-    coef = fit_lpc(x, order)
+    coef = fit_lpc(x, order, COEF_LIMIT)
     r = np.empty((T, C), np.int64)
     m = np.empty((T, C), np.int64)
     chans = np.arange(C, dtype=np.int32)

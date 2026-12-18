@@ -27,8 +27,9 @@ MAGIC = b"MX\x01"
 HDR = "<IHBBBBI"     # T, C, order, rows, lags, nctx (always 1), length of the side information
 
 
-def fit_lpc(x, P):
-    """Integer LPC coefficients (Q12) of order P for every channel of x (T, C), from the normal equations."""
+def fit_lpc(x, P, limit=32767):
+    """Integer LPC coefficients (Q12) of order P for every channel of x (T, C), from the normal equations, clipped
+    to [-limit, limit]."""
     T, C = x.shape
     D = np.empty((C, P), np.int64)
     B = np.empty((C, P), np.int64)
@@ -44,7 +45,7 @@ def fit_lpc(x, P):
     G[:, iu[1], iu[0]] = G[:, iu[0], iu[1]]
     G[:, np.arange(P), np.arange(P)] += 1e-9 * np.trace(G, axis1=1, axis2=2)[:, None] + 1e-9
     a = np.linalg.solve(G, B.astype(np.float64)[:, :, None])[:, :, 0]
-    return np.clip(np.round(a * (1 << Q)), -32768, 32767).astype(np.int64)
+    return np.clip(np.round(a * (1 << Q)), -limit, limit).astype(np.int64)
 
 
 @functools.lru_cache(maxsize=None)
