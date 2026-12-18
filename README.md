@@ -15,7 +15,7 @@ On 120 one-second chunks of Neuropixels 1.0 AP-band data (two IBL sessions, four
 
 Results on more recordings are in [ephys-lossless-compression](https://github.com/rly/ephys-lossless-compression).
 
-This is preliminary work from December 2026. It has been tested only on macOS on Apple silicon, the format may change, and no decoder other than this one has been written from the format's description.
+This is preliminary work from December 2026. It has been tested on macOS on Apple silicon and on Linux with gcc on arm64 and on x86-64 (the latter emulated, so its speed has not been measured), and a stream encoded on any of these decodes to the same values on the others. The format may change, and no decoder other than this one has been written from the format's description.
 
 muxpred and the code and text of this repository were written with Claude Opus 5.5 (Anthropic), an AI model, under the direction of Ryan Ly.
 
@@ -70,7 +70,7 @@ buf = muxpred.encode(chunk)                  # per-channel model, any number of 
 - **The multichannel model is specific to Neuropixels 1.0.** It assumes 384 channels in the probe's channel order and its ADC multiplexing (channel c in slot (c mod 24) // 2). Other probes get the per-channel model only. Generalizing the multichannel stage (to Neuropixels 2.0, to Intan headstages, or to neighbors learned from the data) is future work.
 - **Encoding is slow.** The least-squares fits run in Python with numpy for each chunk.
 - **Decoding is slower than Blosc2 or pcodec.** The adaptive range decoder is the bottleneck.
-- **arm64 only.** The range decoder uses NEON intrinsics.
+- **Untested on Windows and on native x86-64 hardware.** On arm64, the range decoder's symbol search uses NEON intrinsics, and elsewhere it uses a scalar search that gives the same results. On Apple silicon the scalar search decodes about 8% more slowly on one thread and as fast on four.
 - **Grids that are not a common step are not detected.** Data whose values lie on a scaled grid that does not divide all values exactly (such as Allen Institute LF-band files) compress better with pcodec.
 - **Experimental format.** The stream format may change and has no version field beyond its 3-byte tag.
 

@@ -206,12 +206,17 @@ void rc2_decode(const uint8_t *in, const int64_t *lens, int32_t C, int64_t T, in
 #include <pthread.h>
 #include <stdlib.h>
 
+#if defined(__ARM_NEON) && defined(__aarch64__)
 #include <arm_neon.h>
+#endif
 
-/* Symbol search: inclusive prefix sums of the first 16 counts with NEON, the symbol being the number of prefix sums
-   <= v; a linear search continues from symbol 16 when all 16 are <= v. */
+/* Symbol search. On arm64, inclusive prefix sums of the first 16 counts are computed with NEON, the symbol being the
+   number of prefix sums <= v, and a linear search continues from symbol 16 when all 16 are <= v. On other
+   architectures, a linear search runs from symbol 0. Every count is at least 1, so the prefix sums increase strictly
+   and both searches find the same symbol. */
 static inline int32_t dec_sym(dec_t *d, model_t *m, uint32_t inc) {
   uint32_t v = dec_freq(d, m->tot);
+#if defined(__ARM_NEON) && defined(__aarch64__)
   const uint32x4_t z = vdupq_n_u32(0), vv = vdupq_n_u32(v);
   uint32x4_t carry = z, cnt = z, pre[4];
   for (int i = 0; i < 4; ++i) {
@@ -228,6 +233,10 @@ static inline int32_t dec_sym(dec_t *d, model_t *m, uint32_t inc) {
   for (int i = 0; i < 4; ++i) vst1q_u32(P + 4 * i, pre[i]);
   uint32_t cum = s > 0 ? P[s - 1] : 0;
   if (s == 16) while (cum + m->f[s] <= v) { cum += m->f[s]; ++s; }
+#else
+  int s = 0; uint32_t cum = 0;
+  while (cum + m->f[s] <= v) { cum += m->f[s]; ++s; }
+#endif
   dec_take(d, cum, m->f[s]);
   model_update(m, s, inc);
   uint64_t u = (uint64_t) s;
