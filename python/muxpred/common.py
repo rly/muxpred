@@ -90,7 +90,7 @@ def encode_residuals(e_cm):
     init = gauss_init(sig_q)
     out = np.empty(hi.size * 5 + 4096, np.uint8)
     lens = np.empty(C, np.int64)
-    n = lib.rc_encode(hi.ctypes.data, C, T, 1, init.ctypes.data, INC, out.ctypes.data, out.size, lens.ctypes.data)
+    n = lib.rc_encode(hi.ctypes.data, C, T, init.ctypes.data, INC, out.ctypes.data, out.size, lens.ctypes.data)
     if n <= 0:
         raise RuntimeError("range coder output buffer too small")
     body = [out[:n].tobytes()]
@@ -108,7 +108,7 @@ def decode_residuals(side, body, C, T, nthreads=1, reference=False):
     init = gauss_init(sig_q)
     if reference:
         hi = np.empty((C, T), np.int64)
-        lib.rc_decode(body.ctypes.data, lens.ctypes.data, C, T, 1, init.ctypes.data, INC, hi.ctypes.data)
+        lib.rc_decode(body.ctypes.data, lens.ctypes.data, C, T, init.ctypes.data, INC, hi.ctypes.data)
     else:
         hi32 = np.empty((C, T), np.int32)
         lib.rc_decode_fast(body.ctypes.data, lens.ctypes.data, C, T, init.ctypes.data, INC, hi32.ctypes.data,

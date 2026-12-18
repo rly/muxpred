@@ -17,7 +17,8 @@ from muxpred import reference
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("segments", nargs="+")
-    ap.add_argument("--layout", default=None, choices=[None, "np1"])
+    ap.add_argument("--layout", default=None, choices=["np1"],
+                    help="np1 for the Neuropixels 1.0 model (default: the per-channel model)")
     ap.add_argument("--rate", type=int, default=30000, help="rows per chunk")
     a = ap.parse_args()
     raw = comp = te = td = td4 = 0

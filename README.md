@@ -2,16 +2,20 @@
 
 Lossless compression of multichannel extracellular recordings (int16, time × channels) by linear prediction and adaptive range coding, with a model of how a Neuropixels 1.0 probe samples its channels.
 
-A Neuropixels 1.0 probe converts its 384 channels with 32 ADCs. In every 33 µs sample period, each ADC samples 12 AP-band channels one after another and then one LF-band channel, so the period has 13 slots, about 2.6 µs apart (SpikeGLX and probeinterface document the same order). Noise that is common to many channels (reference noise, amplifier noise) is therefore sampled at 12 slightly different times by the AP-band channels of different slots, and neighboring sites share part of their noise. muxpred's Neuropixels 1.0 model predicts each sample from its own channel's past and from samples of neighboring channels and of the previous ADC slot that a decoder has already reconstructed. On IBL recordings this removes about 5.6% more bytes than the best per-channel predictor.
+A Neuropixels 1.0 probe converts its 384 channels with 32 ADCs. In every 33 µs sample period, each ADC samples 12 AP-band channels one after another and then one LF-band channel, so the period has 13 slots, about 2.6 µs apart (SpikeGLX and probeinterface document the same order). Noise that is common to many channels (reference noise, amplifier noise) is therefore sampled at 12 slightly different times by the AP-band channels of different slots, and neighboring sites share part of their noise. muxpred's Neuropixels 1.0 model predicts each sample from its own channel's past and from samples of neighboring channels and of the previous ADC slot that a decoder has already reconstructed. On the two IBL recordings below, this made the compressed data 5.6% smaller than with muxpred's per-channel model.
 
-On 120 one-second chunks of Neuropixels 1.0 AP-band data (two IBL sessions, four probes, DANDI 000409), on one thread of an Apple M1 Pro:
+On the AP band of two IBL Neuropixels 1.0 recordings (DANDI 000409, 60 one-second chunks of 384 channels) in the benchmark of [ephys-lossless-compression](https://github.com/rly/ephys-lossless-compression), on one thread of an Apple M1 Pro:
 
 | Codec | Compression ratio | Encode (MB/s) | Decode (MB/s) |
 |---|---|---|---|
-| pcodec level 8, channel-major | 3.46 | 139 | 926 |
-| WavPack level 3, lossless | 3.44 | 48 | 73 |
-| muxpred, per-channel model | 3.53 | 35 | 70 |
-| **muxpred, Neuropixels 1.0 model** | **3.73** | **18** | **86** (164 with 4 threads) |
+| pcodec level 8, channel-major¹ | 3.49 | 145 | 778 |
+| WavPack level 3, lossless | 3.46 | 52 | 75 |
+| muxpred, per-channel model | 3.55 | 33 | 70 |
+| **muxpred, Neuropixels 1.0 model** | **3.76** | **18** | **88** |
+
+The ratio is the total size of the chunks divided by their total compressed size, and the speeds are the total size divided by the total time.
+
+¹ The pcodec times include the transposes to and from channel-major order.
 
 Results on more recordings are in [ephys-lossless-compression](https://github.com/rly/ephys-lossless-compression).
 

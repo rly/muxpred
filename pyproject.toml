@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -9,10 +9,14 @@ description = "Lossless codecs for multichannel extracellular recordings, with a
 requires-python = ">=3.10"
 license = "BSD-3-Clause"
 authors = [{ name = "Ryan Ly" }]
+readme = "README.md"
 dependencies = ["numpy", "pcodec"]
 
 [project.optional-dependencies]
 test = ["pytest"]
+
+[project.urls]
+Repository = "https://github.com/rly/muxpred"
 
 [tool.setuptools]
 package-dir = { "" = "python" }

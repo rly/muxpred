@@ -24,6 +24,6 @@ lib.npx_decode.argtypes = [P_, I64, I32, P_, I32, I32, P_, I32, P_, P_, I32, P_,
 lib.npx_decode2.argtypes = [P_, I64, I32, P_, I32, I32, P_, P_, P_, P_, P_, I32, P_, P_, I32, P_, P_]
 # rc.c
 lib.rc_encode.restype = I64
-lib.rc_encode.argtypes = [P_, I32, I64, ctypes.c_int, P_, U32, P_, I64, P_]
-lib.rc_decode.argtypes = [P_, P_, I32, I64, ctypes.c_int, P_, U32, P_]
+lib.rc_encode.argtypes = [P_, I32, I64, P_, U32, P_, I64, P_]
+lib.rc_decode.argtypes = [P_, P_, I32, I64, P_, U32, P_]
 lib.rc_decode_fast.argtypes = [P_, P_, I32, I64, P_, U32, P_, I32]
