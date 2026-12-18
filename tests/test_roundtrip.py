@@ -83,3 +83,20 @@ def test_decode_dispatches_on_format(chunk):
 def test_np1_rejects_wrong_channel_count():
     with pytest.raises(ValueError):
         np1.encode(np.zeros((100, 383), np.int16))
+
+
+def test_wide_residuals_are_coded_efficiently():
+    """Residuals much wider than the range coder's alphabet must not be coded as escapes: white noise with a
+    standard deviation of 200 has an entropy of about 9.7 bits per sample, a ratio of about 1.65."""
+    rng = np.random.default_rng(3)
+    x = np.round(rng.normal(0, 200, (6000, 8))).astype(np.int16)
+    b = muxpred.encode(x)
+    assert np.array_equal(muxpred.decode(b), x)
+    assert x.nbytes / len(b) > 1.55
+
+
+def test_np1_wide_residuals(chunk):
+    x = (chunk.astype(np.int32) * 40).astype(np.int16)
+    b = np1.encode(x)
+    assert np.array_equal(np1.decode(b), x)
+    assert np.array_equal(reference.decode(b), x)

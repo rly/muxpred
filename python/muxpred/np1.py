@@ -21,7 +21,7 @@ import pcodec
 from . import common
 from ._lib import lib
 
-NC, Q, Q2, INC = common.NC, common.Q, common.Q2, common.INC
+NC, Q, Q2 = common.NC, common.Q, common.Q2
 NK, NB = 24, 16      # the decoder's block-transposed layout: 16 blocks of 24 channels
 MAGIC = b"MX\x01"
 HDR = "<IHBBBBI"     # T, C, order, rows, lags, nctx (always 1), length of the side information
@@ -128,16 +128,10 @@ def encode(x, order=16, rows=2, lags=3):
     lib.npx_s2_resid(r.ctypes.data, m.ctypes.data, T, C, wm32.ctypes.data, toff.ctypes.data, tch.ctypes.data,
                      tlag.ctypes.data, tw32.ctypes.data, Q2, e.ctypes.data)
     e_cm = np.ascontiguousarray(e.T, dtype=np.int64)
-    sig_q = common.robust_width_q(e_cm)
-    init = common.gauss_init(sig_q)
-    out = np.empty(e_cm.size * 5 + 4096, np.uint8)
-    lens = np.empty(C, np.int64)
-    n = lib.rc_encode(e_cm.ctypes.data, C, T, 1, init.ctypes.data, INC, out.ctypes.data, out.size, lens.ctypes.data)
-    if n <= 0:
-        raise RuntimeError("range coder output buffer too small")
+    rside, body = common.encode_residuals(e_cm)
     side = pcodec.standalone.simple_compress(
-        np.concatenate([coef.ravel(), wm, tw, sig_q, lens]).astype(np.int32), pcodec.ChunkConfig())
-    return MAGIC + struct.pack(HDR, T, C, order, rows, lags, 1, len(side)) + side + out[:n].tobytes()
+        np.concatenate([coef.ravel(), wm, tw, rside]).astype(np.int32), pcodec.ChunkConfig())
+    return MAGIC + struct.pack(HDR, T, C, order, rows, lags, 1, len(side)) + side + body
 
 
 def parse(buf):
@@ -154,11 +148,9 @@ def parse(buf):
     coef = side[i:i + C * order].reshape(C, order); i += C * order
     wm = side[i:i + C]; i += C
     tw = side[i:i + ntaps]; i += ntaps
-    sig_q = side[i:i + C]; i += C
-    lens = np.ascontiguousarray(side[i:i + C])
+    rside = side[i:i + 3 * C]
     body = np.frombuffer(buf, np.uint8, offset=h + nside)
-    return dict(T=T, C=C, order=order, rows=rows, lags=lags, coef=coef, wm=wm, tw=tw, sig_q=sig_q, lens=lens,
-                body=body)
+    return dict(T=T, C=C, order=order, rows=rows, lags=lags, coef=coef, wm=wm, tw=tw, rside=rside, body=body)
 
 
 @functools.lru_cache(maxsize=None)
@@ -205,11 +197,7 @@ def decode(buf, nthreads=1):
     p = parse(buf)
     T, C, order = p["T"], p["C"], p["order"]
     ntap, tk, tdb, tl, J, dest = block_taps(p["rows"], p["lags"])
-    init = common.gauss_init(p["sig_q"])
-    e_cm = np.empty((C, T), np.int32)
-    body = p["body"]
-    lib.rc_decode_fast(body.ctypes.data, p["lens"].ctypes.data, C, T, init.ctypes.data, INC, e_cm.ctypes.data,
-                       nthreads)
+    e_cm = common.decode_residuals(p["rside"], p["body"], C, T, nthreads).astype(np.int32)
     eb = np.ascontiguousarray(e_cm.reshape(NB, NK, T).transpose(2, 1, 0))
     coefb = np.ascontiguousarray(p["coef"].reshape(NB, NK, order).transpose(1, 2, 0)).astype(np.int32)
     wmb = to_block(p["wm"]).astype(np.int32)

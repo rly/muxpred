@@ -14,7 +14,7 @@ import pcodec
 from . import common, np1
 from ._lib import lib
 
-NC, Q, Q2, INC = common.NC, common.Q, common.Q2, common.INC
+NC, Q, Q2 = common.NC, common.Q, common.Q2
 
 
 def fit_lpc(x, order):
@@ -56,17 +56,10 @@ def encode(x, order=16, rows=2, lags=3):
         wm[c] = wi[0]
         tw[toff[c]:toff[c + 1]] = wi[1:]
         e[:, c] = r[:, c] - ((F @ wi + (1 << (Q2 - 1))) >> Q2)
-    e_cm = np.ascontiguousarray(e.T)
-    sig_q = common.robust_width_q(e_cm)
-    init = common.gauss_init(sig_q)
-    out = np.empty(e_cm.size * 5 + 4096, dtype=np.uint8)
-    lens = np.empty(C, dtype=np.int64)
-    n = lib.rc_encode(e_cm.ctypes.data, C, T, 1, init.ctypes.data, INC, out.ctypes.data, out.size, lens.ctypes.data)
-    if n <= 0:
-        raise RuntimeError("range coder output buffer too small")
+    rside, body = common.encode_residuals(np.ascontiguousarray(e.T))
     side = pcodec.standalone.simple_compress(
-        np.concatenate([coef.ravel(), wm, tw, sig_q, lens]).astype(np.int32), pcodec.ChunkConfig())
-    return np1.MAGIC + struct.pack(np1.HDR, T, C, order, rows, lags, 1, len(side)) + side + out[:n].tobytes()
+        np.concatenate([coef.ravel(), wm, tw, rside]).astype(np.int32), pcodec.ChunkConfig())
+    return np1.MAGIC + struct.pack(np1.HDR, T, C, order, rows, lags, 1, len(side)) + side + body
 
 
 def decode(buf):
@@ -76,10 +69,7 @@ def decode(buf):
     coef = np.ascontiguousarray(p["coef"])
     wm = np.ascontiguousarray(p["wm"])
     tw = np.ascontiguousarray(p["tw"])
-    init = common.gauss_init(p["sig_q"])
-    e_cm = np.empty((C, T), dtype=np.int64)
-    body = p["body"]
-    lib.rc_decode(body.ctypes.data, p["lens"].ctypes.data, C, T, 1, init.ctypes.data, INC, e_cm.ctypes.data)
+    e_cm = common.decode_residuals(p["rside"], p["body"], C, T, reference=True)
     e = np.ascontiguousarray(e_cm.T)
     x = np.empty((T, C), dtype=np.int16)
     r = np.empty((T, C), dtype=np.int64)

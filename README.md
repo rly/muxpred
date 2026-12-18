@@ -10,8 +10,8 @@ On 120 one-second chunks of Neuropixels 1.0 AP-band data (two IBL sessions, four
 |---|---|---|---|
 | pcodec level 8, channel-major | 3.46 | 139 | 926 |
 | WavPack level 3, lossless | 3.44 | 48 | 73 |
-| muxpred, per-channel model | 3.53 | 41 | 74 |
-| **muxpred, Neuropixels 1.0 model** | **3.73** | **19** | **94** (198 with 4 threads) |
+| muxpred, per-channel model | 3.53 | 35 | 70 |
+| **muxpred, Neuropixels 1.0 model** | **3.73** | **18** | **86** (164 with 4 threads) |
 
 Results on more recordings are in [ephys-lossless-compression](https://github.com/rly/ephys-lossless-compression).
 
@@ -21,9 +21,9 @@ Each chunk (for example one second of all channels) is compressed on its own.
 
 1. **Per-channel prediction.** Each channel is predicted from its previous 16 samples with integer coefficients (12 fractional bits) fitted to the chunk by least squares.
 2. **Multichannel prediction (Neuropixels 1.0 model only).** The residual of step 1 is predicted again from residuals that a decoder already has: the mean residual of the previous ADC slot at the same sample, the residuals of channels within two probe rows at the same sample (only those decoded earlier, slot by slot) and at the previous three samples, and the channel's own residuals at the previous three samples. The weights (8 fractional bits) are fitted to the chunk by least squares, separately for every channel.
-3. **Entropy coding.** Each channel's final residuals are zigzag-mapped and coded with an adaptive range coder. Its counts start from a discretized Gaussian whose width is stored in one byte per channel, so the coder is efficient from the first sample. Values beyond the 191 most common are coded with an escape symbol followed by the value in 32 bits.
+3. **Entropy coding.** Each channel's final residuals are zigzag-mapped and coded with an adaptive range coder. Its counts start from a discretized Gaussian whose width is stored in one byte per channel, so the coder is efficient from the first sample. For channels whose residuals are wide (a robust standard deviation of 8 or more), the lowest k bits of each residual, which are close to uniformly distributed, are stored raw, and only the remaining high part is range coded, with k chosen so that the high part has a width between 4 and 8. Values beyond the 191 most common are coded with an escape symbol followed by the value in 32 bits.
 
-The coefficients, weights, widths and per-channel stream lengths are stored at the start of each chunk, compressed with pcodec. All bytes count toward the ratios above.
+The coefficients, weights, widths, numbers of raw low bits and per-channel stream lengths are stored at the start of each chunk, compressed with pcodec. All bytes count toward the ratios above.
 
 Prediction arithmetic is integer and identical in the encoder and decoder. The fast Neuropixels 1.0 path computes in int32 with wraparound, so the round trip is exact for any int16 input. For 10-bit data no intermediate value wraps, and the fast path produces and accepts the same streams as the slower reference implementation in `muxpred.reference`, which computes in int64.
 
@@ -62,7 +62,7 @@ buf = muxpred.encode(chunk)                  # per-channel model, any number of 
 
 ## Tests
 
-`tests/test_roundtrip.py` checks exact round trips on synthetic Neuropixels-like data and on full-scale int16 data (including residuals beyond the int16 range, which exercise the escape codes), decoding with several threads, that the fast and reference implementations decode each other's streams, and that the multichannel model compresses data with a shared slot-sampled signal better than the per-channel model. Each check was confirmed to fail when the code it covers was broken: stage-2 weights set to zero, a changed fixed-point scale in the fast path only, and the escape code's high 16 bits dropped.
+`tests/test_roundtrip.py` checks exact round trips on synthetic Neuropixels-like data and on full-scale int16 data (including residuals beyond the int16 range, which exercise the escape codes), decoding with several threads, that the fast and reference implementations decode each other's streams, that the multichannel model compresses data with a shared slot-sampled signal better than the per-channel model, and that wide residuals are coded at close to their entropy. Each check was confirmed to fail when the code it covers was broken: stage-2 weights set to zero, a changed fixed-point scale in the fast path only, the escape code's high 16 bits dropped, no raw low bits, and the low bits unpacked in the wrong order.
 
 ## License
 
