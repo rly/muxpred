@@ -1,0 +1,69 @@
+# muxpred
+
+Lossless compression of multichannel extracellular recordings (int16, time × channels) by linear prediction and adaptive range coding, with a model of how a Neuropixels 1.0 probe samples its channels.
+
+A Neuropixels 1.0 probe converts its 384 channels with 32 ADCs, each of which samples 12 channels one after another within every 33 µs sample period. Noise that is common to many channels (reference noise, amplifier noise) is therefore sampled at 12 slightly different times by the channels of different slots, and neighboring sites share part of their noise. muxpred's Neuropixels 1.0 model predicts each sample from its own channel's past and from samples of neighboring channels and of the previous ADC slot that a decoder has already reconstructed. On IBL recordings this removes about 5.6% more bytes than the best per-channel predictor.
+
+On 120 one-second chunks of Neuropixels 1.0 AP-band data (two IBL sessions, four probes, DANDI 000409), on one thread of an Apple M1 Pro:
+
+| Codec | Compression ratio | Encode (MB/s) | Decode (MB/s) |
+|---|---|---|---|
+| pcodec level 8, channel-major | 3.46 | 139 | 926 |
+| WavPack level 3, lossless | 3.44 | 48 | 73 |
+| muxpred, per-channel model | 3.53 | 41 | 74 |
+| **muxpred, Neuropixels 1.0 model** | **3.73** | **19** | **94** (198 with 4 threads) |
+
+Results on more recordings are in [ephys-lossless-compression](https://github.com/rly/ephys-lossless-compression).
+
+## How it works
+
+Each chunk (for example one second of all channels) is compressed on its own.
+
+1. **Per-channel prediction.** Each channel is predicted from its previous 16 samples with integer coefficients (12 fractional bits) fitted to the chunk by least squares.
+2. **Multichannel prediction (Neuropixels 1.0 model only).** The residual of step 1 is predicted again from residuals that a decoder already has: the mean residual of the previous ADC slot at the same sample, the residuals of channels within two probe rows at the same sample (only those decoded earlier, slot by slot) and at the previous three samples, and the channel's own residuals at the previous three samples. The weights (8 fractional bits) are fitted to the chunk by least squares, separately for every channel.
+3. **Entropy coding.** Each channel's final residuals are zigzag-mapped and coded with an adaptive range coder. Its counts start from a discretized Gaussian whose width is stored in one byte per channel, so the coder is efficient from the first sample. Values beyond the 191 most common are coded with an escape symbol followed by the value in 32 bits.
+
+The coefficients, weights, widths and per-channel stream lengths are stored at the start of each chunk, compressed with pcodec. All bytes count toward the ratios above.
+
+Prediction arithmetic is integer and identical in the encoder and decoder. The fast Neuropixels 1.0 path computes in int32 with wraparound, so the round trip is exact for any int16 input. For 10-bit data no intermediate value wraps, and the fast path produces and accepts the same streams as the slower reference implementation in `muxpred.reference`, which computes in int64.
+
+The decoder of the Neuropixels 1.0 model processes the 16 channels that share a position within a 24-channel group together, which the compiler vectorizes, and decodes four channel streams at a time to overlap the range decoder's dependency chains. The range decoder can split the channels across threads.
+
+## Contents
+
+- `c/npxfast.c`: least-squares statistics, the encoder's residuals, and the vectorized decoder of the Neuropixels 1.0 model.
+- `c/npxpred.c`: the reference int64 predictor and decoders (also the per-channel model's predictor and decoder).
+- `c/rc.c`: the adaptive range coder and the multithreaded decoder.
+- `python/muxpred/`: `np1` (the Neuropixels 1.0 model), `perchannel` (the per-channel model for any channel count), `reference`, and `encode` and `decode` functions that choose between them.
+- `scripts/bench_segments.py`: compresses one-second chunks of `.npy` segments, checks every round trip, and reports ratio and speed.
+
+## Build and use
+
+```bash
+./build.sh
+pip install -e .
+pytest tests
+```
+
+```python
+import muxpred
+buf = muxpred.encode(chunk, layout="np1")   # chunk: int16, shape (T, 384), Neuropixels 1.0 channel order
+assert (muxpred.decode(buf) == chunk).all()
+buf = muxpred.encode(chunk)                  # per-channel model, any number of channels
+```
+
+## Limitations
+
+- **The multichannel model is specific to Neuropixels 1.0.** It assumes 384 channels in the probe's channel order and its ADC multiplexing (channel c in slot (c mod 24) // 2). Other probes get the per-channel model only. Generalizing the multichannel stage (to Neuropixels 2.0, to Intan headstages, or to neighbors learned from the data) is future work.
+- **Encoding is slow.** The least-squares fits run in Python with numpy for each chunk.
+- **Decoding is slower than Blosc2 or pcodec.** The adaptive range decoder is the bottleneck.
+- **arm64 only.** The range decoder uses NEON intrinsics.
+- **Experimental format.** The stream format may change and has no version field beyond its 3-byte tag.
+
+## Tests
+
+`tests/test_roundtrip.py` checks exact round trips on synthetic Neuropixels-like data and on full-scale int16 data (including residuals beyond the int16 range, which exercise the escape codes), decoding with several threads, that the fast and reference implementations decode each other's streams, and that the multichannel model compresses data with a shared slot-sampled signal better than the per-channel model. Each check was confirmed to fail when the code it covers was broken: stage-2 weights set to zero, a changed fixed-point scale in the fast path only, and the escape code's high 16 bits dropped.
+
+## License
+
+BSD 3-Clause.

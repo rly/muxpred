@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "muxpred"
+version = "0.1.0"
+description = "Lossless codecs for multichannel extracellular recordings, with a multichannel model of Neuropixels 1.0 ADC multiplexing"
+requires-python = ">=3.10"
+license = "BSD-3-Clause"
+authors = [{ name = "Ryan Ly" }]
+dependencies = ["numpy", "pcodec"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools]
+package-dir = { "" = "python" }
+
+[tool.setuptools.packages.find]
+where = ["python"]
+
+[tool.setuptools.package-data]
+muxpred = ["lib/*"]
