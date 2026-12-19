@@ -8,10 +8,10 @@ On the AP band of two IBL Neuropixels 1.0 recordings (DANDI 000409, 60 one-secon
 
 | Codec | Compression ratio | Encode (MB/s) | Decode (MB/s) |
 |---|---|---|---|
-| pcodec level 8, channel-major¹ | 3.49 | 145 | 778 |
-| WavPack level 3, lossless | 3.46 | 52 | 75 |
-| muxpred, per-channel model | 3.55 | 33 | 70 |
-| **muxpred, Neuropixels 1.0 model** | **3.76** | **18** | **88** |
+| pcodec level 8, channel-major¹ | 3.49 | 144 | 773 |
+| WavPack level 3, lossless | 3.46 | 51 | 75 |
+| muxpred, per-channel model | 3.55 | 33 | 71 |
+| **muxpred, Neuropixels 1.0 model** | **3.76** | **17** | **87** |
 
 The ratio is the total size of the chunks divided by their total compressed size, and the speeds are the total size divided by the total time.
 
